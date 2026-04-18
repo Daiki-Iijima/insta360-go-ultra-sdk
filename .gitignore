@@ -1,0 +1,8 @@
+*.pcap
+*.pcapng
+__pycache__/
+*.pyc
+.DS_Store
+scripts/pb2/
+*.env
+config.local.*
