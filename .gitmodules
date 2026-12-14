@@ -1,0 +1,3 @@
+[submodule "insta360-wifi-api"]
+	path = insta360-wifi-api
+	url = https://github.com/RigacciOrg/insta360-wifi-api.git

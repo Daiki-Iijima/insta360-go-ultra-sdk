@@ -73,12 +73,24 @@ Response codes:
 
 Camera → Client (stream data):
 ```
-01 00 00  [timestamp: 4B LE]  [flags: 8B]  [H.265 Annex B data...]
-^type     ^PTS (ms)            ^unknown
+01 00 00  [sub-type: 1B]  [timestamp: 4B LE]  [flags: 4B]  [payload...]
+^type     ^see below       ^PTS (ms)           ^unknown
 ```
 
-H.265 data starts at **byte offset 12** from the start of the payload.
-Format: H.265 Annex B (start codes `00 00 00 01` or `00 00 01`).
+Elementary stream data starts at **byte offset 12** from the start of the payload.
+Format: Annex B (start codes `00 00 00 01` or `00 00 01`) — H.265 on GO Ultra,
+H.264 on GO 3S.
+
+**Sub-type byte (offset 3)** — observed on GO 3S (gyro enabled):
+
+| Sub-type | Content |
+|----------|---------|
+| `0x20` | Video (Annex B at offset 12) |
+| `0x30` | Telemetry/gyro block (2812 bytes, doubles) |
+| `0x40` | Sensor floats (20 bytes) |
+
+The GO Ultra only emits video packets when `StartLiveStream` is sent with an
+empty payload, so no filtering is needed there.
 
 ## Command IDs
 
@@ -135,9 +147,24 @@ Client                                    Camera
 
 ## Live Stream
 
-Start: `CMD_START_LIVE_STREAM` (id=1) with no protobuf payload.
+Start: `CMD_START_LIVE_STREAM` (id=1).
 
-Video arrives as `01 00 00` packets. Skip 12-byte header, then raw H.265 Annex B:
+- **GO Ultra**: empty protobuf payload works; H.265 video.
+- **GO 3S**: requires explicit parameters (`enableVideo`, `videoBitrate`,
+  `resolution`, `previewStreamNum`, ...); H.264 video. The camera may ignore
+  the requested resolution (observed: 640×384 @ 25fps preview regardless of
+  requesting 1080p30). Filter 01-type packets by sub-type `0x20`.
+
+GO 3S H.264 preview structure (from packet capture):
+
+- One NAL unit per `0x20` packet; SPS+PPS+slice share a packet every ~16 frames.
+- **No IDR keyframes** — only non-IDR slices (type 1) with gradual
+  intra-refresh, plus periodic SPS (type 7) / PPS (type 8).
+- Decoders must not wait for a keyframe: use `ffplay -flags2 +showall`
+  (or equivalent `AV_CODEC_FLAG2_SHOW_ALL`). Output is progressively valid
+  after one refresh sweep (~16 frames).
+
+Video arrives as `01 00 00` packets. Skip 12-byte header, then raw Annex B:
 
 ```bash
 # Preview on Mac via SSH + ffplay

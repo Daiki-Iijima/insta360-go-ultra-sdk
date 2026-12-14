@@ -44,6 +44,22 @@ Low-latency mode:
 python3 scripts/stream.py | ffplay -f hevc -fflags nobuffer -flags low_delay -i pipe:0
 ```
 
+#### GO 3S
+
+The GO 3S requires explicit stream parameters in `StartLiveStream` (the GO Ultra
+accepts an empty payload) and its preview stream is H.264 rather than H.265.
+The H.264 preview uses gradual intra-refresh with **no IDR keyframes**, so the
+player must be told to show frames without waiting for a keyframe
+(`-flags2 +showall`); the first ~0.5s renders progressively as the refresh
+sweeps across the frame:
+
+```bash
+python3 scripts/stream.py --model go3s | ffplay -f h264 -flags2 +showall -i pipe:0
+```
+
+The script prints the detected codec to stderr on the first video packet —
+if it reports `codec=hevc`, use `-f hevc` instead.
+
 #### Via Raspberry Pi Zero 2W (recommended)
 
 Keeps your PC on home WiFi while the RPi connects to the camera:
@@ -135,6 +151,18 @@ cp -r insta360-wifi-api/pb2 scripts/
 ```bash
 python3 scripts/stream.py | ffplay -f hevc -i pipe:0
 ```
+
+#### GO 3S の場合
+
+GO 3Sは`StartLiveStream`に明示的なストリームパラメータが必要で（GO Ultraは空ペイロードで動作）、
+プレビュー映像はH.265ではなくH.264。さらにIDRキーフレームが存在しない
+（漸進的イントラリフレッシュ方式）ため、プレーヤーに`-flags2 +showall`が必要:
+
+```bash
+python3 scripts/stream.py --model go3s | ffplay -f h264 -flags2 +showall -i pipe:0
+```
+
+再生開始後の約0.5秒はリフレッシュが画面を走査するまで部分的に乱れる。
 
 #### Raspberry Pi Zero 2W経由（推奨）
 
